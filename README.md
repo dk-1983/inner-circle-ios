@@ -1,3 +1,5 @@
+<p align="center"><img src="pictures/inner-circle-ios.png" alt="Inner Circle for iOS by 4vrs — chat and calls on your own server" width="100%"></p>
+
 # Inner Circle for iOS
 
 Connect an iPhone or iPad to a self-hosted Inner Circle HTTPS server. The SwiftUI client uses the server's v1 password sign-in API and opens the first-party messenger in WKWebView. Choose Auto, English or Russian before connecting. Use **Other sign-in options** for the server's sign-in page.
