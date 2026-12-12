@@ -47,9 +47,12 @@ struct Server: Equatable {
     static func token(_ data: Data) throws -> String {
         struct Reply: Decodable { let token: String; let expiresAt: String }
         let reply = try JSONDecoder().decode(Reply.self, from: data)
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime]
+        if reply.expiresAt.contains(".") { parser.formatOptions.insert(.withFractionalSeconds) }
         guard reply.token.utf8.count == 64,
               reply.token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
-              try Date(reply.expiresAt, strategy: .iso8601.time(includingFractionalSeconds: reply.expiresAt.contains("."))) > Date()
+              let expiry = parser.date(from: reply.expiresAt), expiry > Date()
         else { throw URLError(.badServerResponse) }
         return reply.token
     }

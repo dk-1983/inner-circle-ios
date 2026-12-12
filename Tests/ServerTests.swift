@@ -28,11 +28,12 @@ final class ServerTests: XCTestCase {
         func response(_ value: String, _ date: String) throws -> Data {
             try JSONEncoder().encode(["token": value, "expiresAt": date])
         }
-        for date in ["2099-01-01T00:00:00Z", "2099-01-01T00:00:00.123456Z"] {
+        for date in ["2099-01-01T00:00:00Z", "2099-01-01T00:00:00.123456Z", "2099-01-01T09:00:00.123456789+09:00"] {
             XCTAssertEqual(try Server.token(response(token, date)), token)
             XCTAssertThrowsError(try Server.token(response(token + "'", date)))
             XCTAssertThrowsError(try Server.token(response(String(repeating: "z", count: 64), date)))
         }
+        XCTAssertThrowsError(try Server.token(response(token, "09:00:00")))
         XCTAssertThrowsError(try Server.token(response(token, "2000-01-01T00:00:00Z")))
     }
 }
