@@ -1,4 +1,4 @@
-name: iOS simulator
+name: iOS simulator and device
 on: [push, pull_request]
 permissions:
   contents: read
@@ -28,3 +28,33 @@ jobs:
         with:
           name: InnerCircle-iOS-Simulator
           path: InnerCircle-Simulator.zip
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild build -project InnerCircle.xcodeproj -scheme InnerCircle \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Verify device binary and package IPA
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          app=Payload/InnerCircle.app
+          ditto build/Build/Products/Release-iphoneos/InnerCircle.app "$app"
+          test -x "$app/InnerCircle"
+          test ! -e "$app/embedded.mobileprovision"
+          test ! -e "$app/_CodeSignature"
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = store.v4rs.innercircle
+          xcrun lipo -verify_arch arm64 "$app/InnerCircle"
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
+          ipa="InnerCircle-iOS-$version-unsigned.ipa"
+          zip -qry "$ipa" Payload
+          unzip -tq "$ipa"
+          shasum -a 256 "$ipa" > "$ipa.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InnerCircle-iOS-Unsigned
+          if-no-files-found: error
+          path: |
+            InnerCircle-iOS-*-unsigned.ipa
+            InnerCircle-iOS-*-unsigned.ipa.sha256

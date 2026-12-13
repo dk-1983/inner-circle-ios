@@ -6,7 +6,14 @@ Connect an iPhone or iPad to a self-hosted Inner Circle HTTPS server. The SwiftU
 
 ## Build
 
-Use Xcode 16 or newer on macOS, install XcodeGen with `brew install xcodegen`, then run `xcodegen generate` and open `InnerCircle.xcodeproj`. Choose the InnerCircle scheme and an iOS 17+ simulator. For hardware, choose a signing team and a bundle ID registered to your team. The GitHub Actions artifact is a simulator build only.
+Use Xcode 16 or newer on macOS, install XcodeGen with `brew install xcodegen`, then run `xcodegen generate` and open `InnerCircle.xcodeproj`. Choose the InnerCircle scheme and an iOS 17+ simulator. For hardware, choose a signing team and a bundle ID registered to your team. GitHub Actions runs the simulator tests and produces two separate artifacts.
+
+## Test on iPhone from Windows
+
+1. Download the unsigned `.ipa` and its `.sha256` file from [Releases](https://github.com/dk-1983/inner-circle-ios/releases). For an unreleased build, extract the **InnerCircle-iOS-Unsigned** artifact from a successful Actions run. **InnerCircle-iOS-Simulator** is for macOS simulators only.
+2. Run `Get-FileHash .\InnerCircle-iOS-2026.12.1-unsigned.ipa -Algorithm SHA256` in PowerShell, adjusting the filename for the version. Compare the result with the checksum before signing.
+3. Use [Sideloadly for Windows](https://sideloadly.io/) or AltStore Classic to sign and install the IPA with your own Apple account on an iPhone running iOS 17 or later. Follow the tool's device setup instructions. Opening the unsigned file directly on iPhone does not install it. No Apple signing credentials are used by CI.
+4. Keep a trusted device linked during testing. Reuse the same signing account and application identifier for updates to preserve local storage.
 
 Releases use year.month.release (2026.12.1). CI uses its workflow run number for the build number.
 
