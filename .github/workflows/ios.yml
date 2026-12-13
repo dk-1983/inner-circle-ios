@@ -17,17 +17,6 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
-      - name: Test on iPhone simulator
-        run: |
-          set -o pipefail
-          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
-          xcodebuild test -project InnerCircle.xcodeproj -scheme InnerCircle -destination "platform=iOS Simulator,id=$device" -derivedDataPath build CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER
-      - name: Package simulator app
-        run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/InnerCircle.app InnerCircle-Simulator.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: InnerCircle-iOS-Simulator
-          path: InnerCircle-Simulator.zip
       - name: Build unsigned iPhone app
         run: |
           xcodebuild build -project InnerCircle.xcodeproj -scheme InnerCircle \
@@ -45,7 +34,7 @@ jobs:
           test ! -e "$app/_CodeSignature"
           test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = store.v4rs.innercircle
-          xcrun lipo -verify_arch arm64 "$app/InnerCircle"
+          xcrun lipo "$app/InnerCircle" -verify_arch arm64
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
           ipa="InnerCircle-iOS-$version-unsigned.ipa"
           zip -qry "$ipa" Payload
@@ -58,3 +47,14 @@ jobs:
           path: |
             InnerCircle-iOS-*-unsigned.ipa
             InnerCircle-iOS-*-unsigned.ipa.sha256
+      - name: Test on iPhone simulator
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
+          xcodebuild test -project InnerCircle.xcodeproj -scheme InnerCircle -destination "platform=iOS Simulator,id=$device" -derivedDataPath build CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER
+      - name: Package simulator app
+        run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/InnerCircle.app InnerCircle-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InnerCircle-iOS-Simulator
+          path: InnerCircle-Simulator.zip
