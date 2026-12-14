@@ -23,6 +23,25 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: XCTUnwrap(request.httpBody)), ["login":"test", "password":"example"])
     }
 
+    func testInvitationAndRememberedLogin() throws {
+        let server = try XCTUnwrap(Server("example.org"))
+        let code = String(repeating: "a", count: 64)
+        for value in [code, "https://example.org:443/#enroll=" + code] {
+            let setup = try server.request(login: "user", password: "example password", invitation: value)
+            XCTAssertEqual(setup.url?.path, "/api/v1/users/setup")
+            let fields = try JSONDecoder().decode([String:String].self, from: XCTUnwrap(setup.httpBody))
+            XCTAssertEqual(fields["code"], code)
+            XCTAssertNil(fields["remember"])
+        }
+        for host in ["http://example.org", "https://example.org:444", "https://other.example"] {
+            XCTAssertThrowsError(try server.enrollmentCode(host + "/#enroll=" + code))
+        }
+        let login = try server.request(login: "user", password: "example", remember: true)
+        let fields = try JSONSerialization.jsonObject(with: XCTUnwrap(login.httpBody)) as? [String:Any]
+        XCTAssertEqual(fields?["remember"] as? Bool, true)
+        XCTAssertNil(fields?["code"])
+    }
+
     func testSession() throws {
         let token = String(repeating: "a", count: 64)
         func response(_ value: String, _ date: String) throws -> Data {

@@ -25,23 +25,57 @@ struct Server: Equatable {
         (target.port ?? 443) == (url.port ?? 443) && target.user == nil && target.password == nil
     }
 
-    func request(login: String, password: String) throws -> URLRequest {
-        var request = URLRequest(url: url.appending(path: "api/v1/users/sign-in"), timeoutInterval: 20)
+    func enrollmentCode(_ input: String) throws -> String {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        var code = value
+        if value.contains("#") {
+            let parts = value.components(separatedBy: "#")
+            guard parts.count == 2, parts[0].lowercased().hasPrefix("https://"),
+                  Server(parts[0]) == self, parts[1].hasPrefix("enroll=") else { throw Feedback.invitation }
+            code = String(parts[1].dropFirst("enroll=".count))
+        }
+        guard Self.validHex(code) else { throw Feedback.invitation }
+        return code
+    }
+
+    func request(login: String, password: String, remember: Bool = false, invitation: String? = nil) throws -> URLRequest {
+        let path = invitation == nil ? "api/v1/users/sign-in" : "api/v1/users/setup"
+        var request = URLRequest(url: url.appending(path: path), timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue(url.absoluteString, forHTTPHeaderField: "Origin")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["login": login, "password": password])
+        var fields: [String: Any] = ["login": login, "password": password]
+        if let invitation { fields["code"] = try enrollmentCode(invitation) }
+        else if remember { fields["remember"] = true }
+        request.httpBody = try JSONSerialization.data(withJSONObject: fields)
         return request
     }
 
-    func signIn(login: String, password: String) async throws -> String {
+    private func send(_ request: URLRequest, expected: Int, setup: Bool = false) async throws -> Data {
         let client = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
         defer { client.finishTasksAndInvalidate() }
-        let (data, response) = try await client.data(for: request(login: login, password: password))
+        let (data, response) = try await client.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        if [401, 403].contains(http.statusCode) { throw URLError(.userAuthenticationRequired) }
-        guard http.statusCode == 201 else { throw URLError(.badServerResponse) }
-        return try Self.token(data)
+        guard http.statusCode == expected else { throw Feedback.failure(http.statusCode, setup: setup) }
+        return data
+    }
+
+    func setup(login: String, password: String, invitation: String) async throws {
+        _ = try await send(request(login: login, password: password, invitation: invitation), expected: 204, setup: true)
+    }
+
+    func signIn(login: String, password: String, remember: Bool) async throws -> Data {
+        try await send(request(login: login, password: password, remember: remember), expected: 201)
+    }
+
+    func validate(_ token: String) async throws {
+        var request = URLRequest(url: url.appending(path: "api/v1/session"), timeoutInterval: 15)
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        _ = try await send(request, expected: 200)
+    }
+
+    private static func validHex(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     static func token(_ data: Data) throws -> String {
@@ -50,8 +84,7 @@ struct Server: Equatable {
         let parser = ISO8601DateFormatter()
         parser.formatOptions = [.withInternetDateTime]
         if reply.expiresAt.contains(".") { parser.formatOptions.insert(.withFractionalSeconds) }
-        guard reply.token.utf8.count == 64,
-              reply.token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+        guard validHex(reply.token),
               let expiry = parser.date(from: reply.expiresAt), expiry > Date()
         else { throw URLError(.badServerResponse) }
         return reply.token

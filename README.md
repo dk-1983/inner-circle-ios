@@ -19,7 +19,8 @@ Releases use year.month.release (2026.12.1). CI uses its workflow run number for
 
 ## Device checks
 
-- Sign in with an existing user. The app remembers the server and language. The session token stays in memory and WebKit session storage. Use Sign out in the messenger to invalidate the server session.
+- Choose **First sign-in with invitation**, paste a registration code or the complete invitation from the selected HTTPS server and set a password. Check the confirmation next to the password field, then sign in with the retained username.
+- On an updated server, **Remember me for 30 days** saves the expiring session in the device Keychain. Relaunch to check restoration. Closing the messenger via the back button clears the saved login. Sign out in the messenger to invalidate the server session. On the next launch the app checks the session before opening chats.
 - Open Devices and use a QR code or pairing link from a trusted device. Verify existing encrypted chats and exchange a new message with another account. Never share device links publicly.
 - Test incoming and outgoing calls while open, approve camera and microphone access, record voice and video messages and check playback on another device. Test cancelling a prompt and denying access.
 - Check that changing servers never opens the previous server's chats.

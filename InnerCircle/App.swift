@@ -20,7 +20,12 @@ struct ConnectionView: View {
     @State private var login = ""
     @State private var password = ""
     @State private var busy = false
-    @State private var error = ""
+    @State private var message: Feedback?
+    @State private var setup = false
+    @State private var invitation = ""
+    @State private var confirmation = ""
+    @State private var remember = false
+    @FocusState private var passwordFocused: Bool
     @State private var connection: Connection?
     @State private var disconnect = false
     @Environment(\.scenePhase) private var phase
@@ -43,7 +48,11 @@ struct ConnectionView: View {
                     Messenger(connection: current, ru: ru).id(current.id)
                 }
                 .confirmationDialog(ru ? "Закрыть окно чатов?" : "Close messenger?", isPresented: $disconnect, titleVisibility: .visible) {
-                    Button(ru ? "Закрыть" : "Close", role: .destructive) { connection = nil }
+                    Button(ru ? "Закрыть" : "Close", role: .destructive) {
+                        SessionStore.clear(current.server)
+                        connection = nil
+                        remember = false
+                    }
                     Button(ru ? "Отмена" : "Cancel", role: .cancel) {}
                 } message: {
                     Text(ru ? "Чтобы завершить сеанс на сервере, сначала выберите «Выйти» в меню чатов." : "To end the server session, sign out in the chat menu first.")
@@ -63,43 +72,118 @@ struct ConnectionView: View {
                         Text(ru ? "Сервер Inner" : "Inner server").font(.headline)
                         TextField("ic.4vrs.store", text: $address).keyboardType(.URL)
                         TextField(ru ? "Логин" : "Username", text: $login).textContentType(.username)
-                        SecureField(ru ? "Пароль" : "Password", text: $password).textContentType(.password)
-                        if !error.isEmpty { Text(error).foregroundStyle(.red) }
+                        if setup {
+                            SecureField(ru ? "Код или ссылка для регистрации" : "Registration code or link", text: $invitation)
+                                .textContentType(.oneTimeCode)
+                            notice(.rules)
+                        }
+                        if message == .saved { notice(.saved) }
+                        SecureField(ru ? "Пароль" : "Password", text: $password)
+                            .textContentType(setup ? .newPassword : .password)
+                            .focused($passwordFocused)
+                        if setup {
+                            SecureField(ru ? "Повторите пароль" : "Confirm password", text: $confirmation)
+                                .textContentType(.newPassword)
+                        } else {
+                            Toggle(ru ? "Запомнить меня на 30 дней" : "Remember me for 30 days", isOn: $remember)
+                        }
+                        if let message, message != .saved { notice(message) }
                         Button { connect(web: false) } label: {
-                            Text(ru ? "Войти" : "Sign in").frame(maxWidth: .infinity)
+                            Text(setup ? (ru ? "Сохранить пароль" : "Set password") : (ru ? "Войти" : "Sign in"))
+                                .frame(maxWidth: .infinity)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
-                            .disabled(login.isEmpty || password.isEmpty)
-                        Button(ru ? "Другие способы входа" : "Other sign-in options") { connect(web: true) }
+                            .disabled(login.isEmpty || password.isEmpty || (setup && (invitation.isEmpty || confirmation.isEmpty)))
+                        Button(setup ? (ru ? "Вернуться ко входу" : "Back to sign in") :
+                                (ru ? "Первый вход по приглашению" : "First sign-in with invitation")) {
+                            setup.toggle()
+                            resetFields()
+                        }
+                        if !setup {
+                            Button(ru ? "Другие способы входа" : "Other sign-in options") { connect(web: true) }
+                        }
                         if busy { ProgressView() }
                         Text("Inner Circle · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
                             .font(.footnote).foregroundStyle(.secondary)
                     }.padding(24).frame(maxWidth: 480).disabled(busy)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .textFieldStyle(.roundedBorder).controlSize(.large)
-                        .onChange(of: address) { _, _ in password = ""; error = "" }
+                        .onChange(of: address) { _, _ in resetFields() }
+                        .onChange(of: login) { _, _ in message = nil }
                 }
             }
         }.tint(.indigo)
+        .task { await restore() }
         .overlay { if phase == .background { Color(uiColor: .systemBackground).ignoresSafeArea() } }
+    }
+
+    private func notice(_ item: Feedback) -> some View {
+        Text(item.text(ru)).font(.callout).padding(10)
+            .background(item.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .leading) { Rectangle().fill(item.color).frame(width: 3) }
+    }
+
+    private func resetFields() {
+        password = ""
+        confirmation = ""
+        invitation = ""
+        remember = false
+        message = nil
+    }
+
+    @MainActor private func restore() async {
+        guard connection == nil, !busy, let server = Server(address),
+              let token = SessionStore.load(server) else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await server.validate(token)
+            connection = Connection(server: server, token: token, language: language)
+        } catch Feedback.invalidLogin {
+            SessionStore.clear(server)
+            message = .expired
+        } catch {
+            message = .unavailable
+        }
     }
 
     private func connect(web: Bool) {
         guard !busy else { return }
         guard let server = Server(address) else {
-            error = ru ? "Укажите домен HTTPS без пути." : "Enter an HTTPS server without a path."
+            message = .invalidServer
             return
         }
-        error = ""
+        if setup {
+            guard password == confirmation else { message = .mismatch; return }
+            guard password.unicodeScalars.count >= 15, password.utf8.count <= 72 else { message = .rules; return }
+        }
+        message = nil
         busy = true
         Task { @MainActor in
-            defer { busy = false; password = "" }
+            defer { busy = false }
             do {
-                let token = web ? nil : try await server.signIn(login: login.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+                let username = login.trimmingCharacters(in: .whitespacesAndNewlines)
+                if setup {
+                    try await server.setup(login: username, password: password, invitation: invitation)
+                    resetFields()
+                    setup = false
+                    busy = false
+                    message = .saved
+                    passwordFocused = true
+                    return
+                }
+                var token: String?
+                if !web {
+                    let data = try await server.signIn(login: username, password: password, remember: remember)
+                    token = try Server.token(data)
+                    if remember { try SessionStore.save(data, for: server) }
+                    else { SessionStore.clear(server) }
+                }
+                password = ""
                 connection = Connection(server: server, token: token, language: language)
-            } catch let failure as URLError where failure.code == .userAuthenticationRequired {
-                error = ru ? "Проверьте логин и пароль." : "Check your username and password."
+            } catch let failure as Feedback {
+                message = failure
             } catch {
-                self.error = ru ? "Не удалось войти. Проверьте адрес сервера и сеть." : "Sign-in failed. Check the server and network."
+                message = .unavailable
             }
         }
     }
