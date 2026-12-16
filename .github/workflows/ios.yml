@@ -4,7 +4,8 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-15
+    # Use the Intel queue for this verification branch when hosted Arm runners are saturated.
+    runs-on: ${{ github.ref == 'refs/heads/codex/recovery' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - name: Checkout SHA-256 repository
