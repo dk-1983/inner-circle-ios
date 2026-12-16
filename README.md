@@ -19,6 +19,8 @@ Releases use year.month.release (2026.12.1). CI uses its workflow run number for
 
 ## Device checks
 
+2026.12.4 supports production App Attest in the main frame of the selected HTTPS server. Enable App Attest for the explicit App ID, provision the production entitlement, sign with that identity, and configure the full App ID on Inner. Unsigned simulator and ad-hoc re-signed builds are only suitable for linked-device or transition tests. Preserve your existing app container and a second copy of the chat key when changing signing identities. Test first enrollment, a fresh assertion on repeat login and rejection of an assertion replay.
+
 - Choose **First sign-in with invitation**, paste a registration code or the complete invitation from the selected HTTPS server and set a password. Check the confirmation next to the password field, then sign in with the retained username.
 - On an updated server, **Remember me for 30 days** saves the expiring session in the device Keychain. Relaunch to check restoration. Closing the messenger via the back button clears the saved login. Sign out in the messenger to invalidate the server session. On the next launch the app checks the session before opening chats.
 - Open Devices and use a QR code or pairing link from a trusted device. Verify existing encrypted chats and exchange a new message with another account. Never share device links publicly.

@@ -35,6 +35,9 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
     var ru = false
     lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
+        if onRecovery == nil {
+            config.userContentController.addScriptMessageHandler(MobileProof(server: server), contentWorld: .page, name: "innerMobile")
+        }
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let view = WKWebView(frame: .zero, configuration: config)
