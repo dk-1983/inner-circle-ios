@@ -4,11 +4,13 @@ import WebKit
 struct Messenger: UIViewControllerRepresentable {
     let connection: Connection
     let ru: Bool
+    let onRecovery: (String?) -> Void
 
     func makeUIViewController(context: Context) -> MessengerController {
         let controller = MessengerController()
         controller.server = connection.server
         controller.ru = ru
+        if connection.recovery { controller.onRecovery = onRecovery }
         controller.open(connection)
         return controller
     }
@@ -24,6 +26,11 @@ struct Messenger: UIViewControllerRepresentable {
 }
 
 final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+    var onRecovery: ((String?) -> Void)?
+    private var startURL: URL {
+        let root = server.url.appending(path: "/")
+        return onRecovery == nil ? root : root.appending(queryItems: [URLQueryItem(name: "recover", value: "native")])
+    }
     var server: Server!
     var ru = false
     lazy var web: WKWebView = {
@@ -52,7 +59,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         }
         """
         web.configuration.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        web.load(URLRequest(url: connection.server.url.appending(path: "/")))
+        web.load(URLRequest(url: startURL))
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -63,6 +70,14 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, action.targetFrame?.isMainFrame == true,
               server.allows(url) else { decisionHandler(.cancel); return }
+        if let callback = onRecovery, url.path == "/", url.query == "recovered" || url.query == "recovery-closed" {
+            decisionHandler(.cancel)
+            onRecovery = nil
+            let user = url.query == "recovered" ? url.fragment : nil
+            let valid = user?.range(of: "^[a-z0-9][a-z0-9_.-]{2,31}$", options: .regularExpression) != nil
+            DispatchQueue.main.async { callback(valid ? user : nil) }
+            return
+        }
         decisionHandler(.allow)
     }
 
@@ -92,7 +107,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         let dialog = UIAlertController(title: server.url.host, message: ru ? "Не удалось открыть сервер." : "Server unavailable.", preferredStyle: .alert)
         dialog.addAction(UIAlertAction(title: ru ? "Повторить" : "Retry", style: .default) { [weak self] _ in
             guard let self else { return }
-            self.web.load(URLRequest(url: self.server.url.appending(path: "/")))
+            self.web.load(URLRequest(url: self.startURL))
         })
         dialog.addAction(UIAlertAction(title: ru ? "Закрыть" : "Close", style: .cancel))
         present(dialog, animated: true)

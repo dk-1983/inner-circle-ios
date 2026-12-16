@@ -12,6 +12,7 @@ struct Connection: Identifiable {
     let server: Server
     let token: String?
     let language: String
+    var recovery = false
 }
 
 struct ConnectionView: View {
@@ -39,13 +40,21 @@ struct ConnectionView: View {
             if let current = connection {
                 VStack(spacing: 0) {
                     HStack {
-                        Button { disconnect = true } label: {
+                        Button { if current.recovery { connection = nil } else { disconnect = true } } label: {
                             Image(systemName: "chevron.left").frame(width: 44, height: 40)
                         }.accessibilityLabel(ru ? "К выбору сервера" : "Choose server")
                         Text(current.server.url.absoluteString).font(.footnote).lineLimit(1)
                         Spacer()
                     }
-                    Messenger(connection: current, ru: ru).id(current.id)
+                    Messenger(connection: current, ru: ru) { recovered in
+                        connection = nil
+                        resetFields()
+                        if let recovered {
+                            login = recovered
+                            message = .saved
+                            passwordFocused = true
+                        }
+                    }.id(current.id)
                 }
                 .confirmationDialog(ru ? "Закрыть окно чатов?" : "Close messenger?", isPresented: $disconnect, titleVisibility: .visible) {
                     Button(ru ? "Закрыть" : "Close", role: .destructive) {
@@ -99,6 +108,11 @@ struct ConnectionView: View {
                             resetFields()
                         }
                         if !setup {
+                            Button(ru ? "Забыли пароль?" : "Forgot password?") {
+                                guard let server = Server(address) else { message = .invalidServer; return }
+                                resetFields()
+                                connection = Connection(server: server, token: nil, language: language, recovery: true)
+                            }
                             Button(ru ? "Другие способы входа" : "Other sign-in options") { connect(web: true) }
                         }
                         if busy { ProgressView() }

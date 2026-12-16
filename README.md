@@ -26,3 +26,7 @@ Releases use year.month.release (2026.12.1). CI uses its workflow run number for
 - Check that changing servers never opens the previous server's chats.
 
 The server supplies the conversation UI, encryption, key storage, QR scanner, recording and WebRTC implementation. Hardware media, passkeys, file downloads, background notifications and lock-screen calls are not validated by the simulator tests. No APNs or PushKit integration is included.
+
+## Password recovery
+
+Choose **Forgot password?** after checking the server address. The selected server opens its recovery form inside the app. Request a link by verified email, enter a code from a verified phone, or paste a recovery link from the administrator. After saving, sign in again. This requires a server with the recovery interface (2026.12.5 or later). To test, cancel once, then complete a reset on a test account and verify that the password field is empty and the new password works.
