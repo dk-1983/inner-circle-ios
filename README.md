@@ -2,6 +2,8 @@
 
 # Inner Circle for iOS
 
+Xcode generates app and notification icons from the opaque 1024 × 1024 AppIcon in InnerCircle/Assets.xcassets. The device build checks the compiled asset catalog and primary icon before packaging.
+
 Connect an iPhone or iPad to a self-hosted Inner Circle HTTPS server. The SwiftUI client uses the server's v1 password sign-in API and opens the first-party messenger in WKWebView. Choose Auto, English or Russian before connecting. Use **Other sign-in options** for the server's sign-in page.
 
 ## Build

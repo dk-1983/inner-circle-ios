@@ -30,6 +30,8 @@ jobs:
           app=Payload/InnerCircle.app
           ditto build/Build/Products/Release-iphoneos/InnerCircle.app "$app"
           test -x "$app/InnerCircle"
+          test -s "$app/Assets.car"
+          test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
           test ! -e "$app/embedded.mobileprovision"
           test ! -e "$app/_CodeSignature"
           test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
