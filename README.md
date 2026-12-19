@@ -2,6 +2,8 @@
 
 # Inner Circle for iOS
 
+Version 2026.12.5 adds the Inner Circle rings to the Home Screen icon. After signing, install over the existing app with the same Apple account and bundle identifier. Verify the icon, launch the app and confirm that previous chats are still readable. Keep a second trusted device connected throughout the update.
+
 Xcode generates app and notification icons from the opaque 1024 × 1024 AppIcon in InnerCircle/Assets.xcassets. The device build checks the compiled asset catalog and primary icon before packaging.
 
 Connect an iPhone or iPad to a self-hosted Inner Circle HTTPS server. The SwiftUI client uses the server's v1 password sign-in API and opens the first-party messenger in WKWebView. Choose Auto, English or Russian before connecting. Use **Other sign-in options** for the server's sign-in page.
@@ -13,7 +15,7 @@ Use Xcode 16 or newer on macOS, install XcodeGen with `brew install xcodegen`, t
 ## Test on iPhone from Windows
 
 1. Download the unsigned `.ipa` and its `.sha256` file from [Releases](https://github.com/dk-1983/inner-circle-ios/releases). For an unreleased build, extract the **InnerCircle-iOS-Unsigned** artifact from a successful Actions run. **InnerCircle-iOS-Simulator** is for macOS simulators only.
-2. Run `Get-FileHash .\InnerCircle-iOS-2026.12.1-unsigned.ipa -Algorithm SHA256` in PowerShell, adjusting the filename for the version. Compare the result with the checksum before signing.
+2. Run `Get-FileHash .\InnerCircle-iOS-2026.12.5-unsigned.ipa -Algorithm SHA256` in PowerShell, adjusting the filename for the version. Compare the result with the checksum before signing.
 3. Use [Sideloadly for Windows](https://sideloadly.io/) or AltStore Classic to sign and install the IPA with your own Apple account on an iPhone running iOS 17 or later. Follow the tool's device setup instructions. Opening the unsigned file directly on iPhone does not install it. No Apple signing credentials are used by CI.
 4. Keep a trusted device linked during testing. Reuse the same signing account and application identifier for updates to preserve local storage.
 

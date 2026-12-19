@@ -38,6 +38,10 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = store.v4rs.innercircle
           xcrun lipo "$app/InnerCircle" -verify_arch arm64
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "ios-$version" || "$GITHUB_REF_NAME" == "ios-$version-"* ]]
+          fi
           ipa="InnerCircle-iOS-$version-unsigned.ipa"
           zip -qry "$ipa" Payload
           unzip -tq "$ipa"
