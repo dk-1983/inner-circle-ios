@@ -47,6 +47,7 @@ struct ConnectionView: View {
                         Text(current.server.url.absoluteString).font(.footnote).lineLimit(1)
                         Spacer()
                     }
+                    if !current.recovery { ShareInbox(ru:ru).id(current.id) }
                     Messenger(connection: current, ru: ru) { recovered in
                         connection = nil
                         resetFields()

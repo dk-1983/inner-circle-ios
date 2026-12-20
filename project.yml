@@ -12,7 +12,10 @@ targets:
   InnerCircle:
     type: application
     platform: iOS
-    sources: [InnerCircle]
+    sources: [InnerCircle, Shared]
+    dependencies:
+      - target: InnerShare
+        embed: true
     info:
       path: Generated/App.plist
       properties:
@@ -28,6 +31,25 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: Scan a device QR code, take photos, record video messages and make video calls.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Record voice and video messages and make calls.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Select photos and videos to share in chats.
+  InnerShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: store.v4rs.innercircle.Share
+        CODE_SIGN_ENTITLEMENTS: Share.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Generated/Share.plist
+      properties:
+        CFBundleDisplayName: Inner Circle
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: 'extensionItems.@count == 1 AND SUBQUERY(extensionItems, $item, $item.attachments.@count == 1 AND SUBQUERY($item.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.data" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url").@count == 1).@count == 1'
   InnerCircleTests:
     type: bundle.unit-test
     platform: iOS

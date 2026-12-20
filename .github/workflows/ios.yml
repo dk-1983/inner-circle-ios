@@ -31,6 +31,9 @@ jobs:
           ditto build/Build/Products/Release-iphoneos/InnerCircle.app "$app"
           test -x "$app/InnerCircle"
           test -s "$app/Assets.car"
+          test -x "$app/PlugIns/InnerShare.appex/InnerShare"
+          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$app/PlugIns/InnerShare.appex/Info.plist")" = com.apple.share-services
+          plutil -extract UIBackgroundModes json -o - "$app/Info.plist" | grep -q voip
           test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
           test ! -e "$app/embedded.mobileprovision"
           test ! -e "$app/_CodeSignature"
@@ -56,7 +59,8 @@ jobs:
       - name: Test on iPhone simulator
         run: |
           set -o pipefail
-          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl list runtimes
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-18-" in r for d in ds if d["name"].startswith("iPhone")))')
           xcodebuild test -project InnerCircle.xcodeproj -scheme InnerCircle -destination "platform=iOS Simulator,id=$device" -derivedDataPath build CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER
       - name: Package simulator app
         run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/InnerCircle.app InnerCircle-Simulator.zip

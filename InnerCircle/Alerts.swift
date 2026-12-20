@@ -206,6 +206,32 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         Task { replyHandler(await configure(current,action),nil) }
     }
 
+    func insert(_ draft: ShareDraft, progress: (Int) -> Void) async throws {
+        guard let web, let current = connection, let account else { throw ShareStatus.selectChat }
+        let transfer = draft.id.uuidString
+        func send(_ args: [String:Any]) async throws {
+            guard connection?.id == current.id, let url = web.url, current.server.allows(url) else { throw ShareStatus.failed }
+            let result = try await web.callAsyncJavaScript("return window.innerIOSDraft?.(account, transfer, part)",
+                arguments:["account":account,"transfer":transfer,"part":args],in:nil,in:.page)
+            guard result as? Bool == true else { throw ShareStatus.selectChat }
+        }
+        try await send(["name":draft.name,"type":draft.type,"size":draft.data.count,"text":draft.text])
+        do {
+            let size = draft.data.count
+            for offset in stride(from:0,to:size,by:262144) {
+                try Task.checkCancellation()
+                let end = min(offset+262144,size)
+                try await send(["bytes":draft.data[offset..<end].base64EncodedString()])
+                progress(end*100/size)
+            }
+            try Task.checkCancellation()
+            try await send(["finish":true])
+        } catch {
+            try? await send(["cancel":true])
+            throw error
+        }
+    }
+
     private func route() {
         guard matches, let binding, let account, let pending, pending["binding"] as? String == binding,
               let chat = pending["chat"] as? String, UUID(uuidString: chat) != nil,

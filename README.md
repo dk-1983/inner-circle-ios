@@ -31,7 +31,7 @@ Releases use year.month.release (2026.12.1). CI uses its workflow run number for
 - Test incoming and outgoing calls while open, approve camera and microphone access, record voice and video messages and check playback on another device. Test cancelling a prompt and denying access.
 - Check that changing servers never opens the previous server's chats.
 
-The server supplies the conversation UI, encryption, key storage, QR scanner, recording and WebRTC implementation. Hardware media, passkeys, file downloads, background notifications and lock-screen calls are not validated by the simulator tests. No APNs or PushKit integration is included.
+The server supplies the conversation UI, encryption, key storage, QR scanner, recording and WebRTC implementation. Hardware media, passkeys, file downloads, background notifications and lock-screen calls are not validated by the simulator tests.
 
 ## Password recovery
 
@@ -44,3 +44,9 @@ Use an Apple Developer team and profiles for store.v4rs.innercircle with Push No
 APNs receives generic alert text via a localization key, opaque identifiers, and call type and expiry. The server holds the APNs provider key. The extension and Apple never receive chat keys. The system call surface uses a generic handle. Media still requires the encrypted offer in a live, trusted web session. Keychain access remains limited to unlocked devices. Cold start while locked, a suspended web process, or an expired session can require unlocking and reopening Inner.
 
 On a provisioned phone test a background message tap, a locked audio answer and decline, a remote hangup, a video call, expired offers, a changed account, and disabling notifications. Confirm only the intended chat opens. Run RingTests for binding and deadline checks.
+
+### Share sheet
+
+Provision the app and store.v4rs.innercircle.Share with the same team and App Group group.store.v4rs.innercircle.shared. Preserve the embedded extension during signing. Share one screenshot, file up to 32 MiB, web URL or plain text up to 4000 UTF-16 units. Save the draft, open Inner, choose the right server and chat, tap Insert and review before sending. Drafts are local to the installation and available across sign-ins. Discard unwanted items before changing accounts. Files use complete protection and backup exclusion. Expired drafts are rejected and cleaned on the next inbox scan after 24 hours. Import uses 256 KiB chunks and does not send automatically.
+
+Test Photos, Files, Safari and text selection. Check cancellation, missing group access, changing chats during insertion, existing composer content and progress on a large file. The server web client must support innerIOSDraft.
