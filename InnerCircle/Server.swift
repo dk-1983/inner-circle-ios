@@ -56,6 +56,7 @@ struct Server: Equatable {
         defer { client.finishTasksAndInvalidate() }
         let (data, response) = try await client.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 404 && request.url?.path == "/api/v1/push/check" { throw URLError(.resourceUnavailable) }
         guard http.statusCode == expected else { throw Feedback.failure(http.statusCode, setup: setup) }
         return data
     }

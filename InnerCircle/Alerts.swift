@@ -58,6 +58,15 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
     private var pending: [AnyHashable:Any]?
     private var ring: Ring?
     private var answered = false
+    private var grantUntil = Date.distantPast
+
+    // A user answering in CallKit cannot interact with a second WebKit prompt.
+    func takeMicrophoneGrant(_ view: WKWebView, _ type: WKMediaCaptureType) -> Bool {
+        guard view === web, matches, answered, ring != nil, type == .microphone,
+              grantUntil > Date(), AVAudioApplication.shared.recordPermission == .granted else { return false }
+        grantUntil = .distantPast
+        return true
+    }
     private var busy = false
     var unavailable = false
     private var binding: String? { defaults.string(forKey: "apple.binding") }
@@ -170,7 +179,7 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             defaults.set(current.server.url.absoluteString, forKey: "apple.origin")
             defaults.set(account, forKey: "apple.account")
             defaults.set(id, forKey: "apple.binding")
-            return "pushOn"
+            return AVAudioApplication.shared.recordPermission == .granted ? "pushOn" : "pushAppleNoMic"
         } catch Feedback.unavailable { return "pushAppleSetup" }
         catch { return "pushFailed" }
     }
@@ -265,7 +274,7 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         update.supportsGrouping = false
         update.supportsUngrouping = false
         let accepted = candidate != nil && ring == nil
-        if accepted { ring = candidate }
+        if accepted { ring = candidate; grantUntil = .distantPast }
         provider.reportNewIncomingCall(with: id, update: update) { error in
             Task { @MainActor in
                 completion()
@@ -279,10 +288,27 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
                 }
                 while self.ring?.id == id && !self.answered {
                     if candidate.expires <= Date() { self.end(id,.unanswered); break }
-                    try? await Task.sleep(for: .milliseconds(300))
+                    let stopped = await self.noLongerRinging(candidate)
+                    guard self.ring?.id == id, !self.answered else { return }
+                    if stopped { self.end(id,.remoteEnded); break }
+                    try? await Task.sleep(for: .seconds(2))
                 }
             }
         }
+    }
+
+    private func noLongerRinging(_ call: Ring) async -> Bool {
+        guard let origin = defaults.string(forKey:"apple.origin"), let server = Server(origin),
+              let binding else { return true }
+        var request = URLRequest(url:server.url.appending(path:"api/v1/push/check"), timeoutInterval:3)
+        request.httpMethod = "POST"
+        request.setValue(origin,forHTTPHeaderField:"Origin")
+        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.httpBody = try? JSONEncoder().encode(["binding":binding,"chat":call.chat,"call":call.id.uuidString.lowercased()])
+        do { _ = try await server.send(request,expected:204) }
+        catch let error as URLError where error.code == .resourceUnavailable { return true }
+        catch { return false }
+        return false
     }
 
     private func end(_ id: UUID, _ reason: CXCallEndedReason) {
@@ -296,8 +322,8 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         let until = Date().addingTimeInterval(6)
         while Date() < until, ring?.id == call.id {
             if matches, let web, let url = web.url, connection?.server.allows(url) == true {
-                let args: [String:Any] = ["chat":call.chat,"id":call.id.uuidString.lowercased(),"action":action,"video":call.video]
-                let state = try? await web.callAsyncJavaScript("return window.innerIOSCall?.(chat,id,action,video)", arguments: args, in: nil, in: .page)
+                let args: [String:Any] = ["chat":call.chat,"id":call.id.uuidString.lowercased(),"action":action,"video":call.video,"deadline":until.timeIntervalSince1970*1000]
+                let state = try? await web.callAsyncJavaScript("return Date.now() < deadline ? window.innerIOSCall?.(chat,id,action,video) : 'failed'", arguments: args, in: nil, in: .page)
                 switch state as? String {
                 case "connected","connecting","ending","closed": return true
                 case "inactive","failed": return false
@@ -320,6 +346,7 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
         } catch { action.fail(); end(call.id,.failed); return }
         answered = true
+        grantUntil = Date().addingTimeInterval(6)
         Task {
             if await control(call,"answer"), ring?.id == call.id { action.fulfill() }
             else { action.fail(); end(call.id,.failed) }

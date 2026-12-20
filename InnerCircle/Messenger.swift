@@ -92,6 +92,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         let allowed = frame.isMainFrame && origin.protocol == "https" &&
             origin.host.lowercased() == server.url.host &&
             (origin.port == 0 ? 443 : origin.port) == (server.url.port ?? 443)
+        if allowed && Alerts.shared.takeMicrophoneGrant(webView, type) { decisionHandler(.grant); return }
         decisionHandler(allowed ? .prompt : .deny)
     }
 

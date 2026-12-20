@@ -130,6 +130,9 @@ struct ConnectionView: View {
             }
         }.tint(.indigo)
         .task { await restore() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            if connection == nil && login.isEmpty && password.isEmpty && !setup { Task { await restore() } }
+        }
         .overlay { if phase == .background { Color(uiColor: .systemBackground).ignoresSafeArea() } }
     }
 
