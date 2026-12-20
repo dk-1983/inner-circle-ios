@@ -37,6 +37,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
     lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
         if onRecovery == nil {
+            config.applicationNameForUserAgent = "InnerCircleCards/1"
             config.userContentController.addScriptMessageHandler(Alerts.shared, contentWorld: .page, name: "innerAlerts")
             config.userContentController.addScriptMessageHandler(MobileProof(server: server), contentWorld: .page, name: "innerMobile")
         }

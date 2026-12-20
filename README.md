@@ -2,6 +2,9 @@
 
 # Inner Circle for iOS
 
+### Message previews
+With the matching frontend, enable notifications and choose Settings → Notification preview. When Inner is open, a current APNs binding can show a temporary, tappable in-app card with the sender, available photo and message type. Full previews can expose codes and filenames to nearby people. Private mode, locked or background delivery and unavailable sessions use generic notifications. APNs receives no preview content. This requires an APNs-enabled signed build. Check all three settings with a second account, including switching accounts and locking the phone during delivery.
+
 2026.12.7 — с веб-клиентом 2026.12.8 нажмите имя контакта, выберите аудио или видео, затем «Звук». Локально сохраняется только тип выхода. Доступны системный маршрут, разговорный динамик iPhone, громкая связь и подключённая гарнитура Bluetooth HFP. Проверьте на iPhone входящий вызов CallKit, исходящий звонок, отключение гарнитуры и повторный звонок. CallAudioTests проверяет распознавание выходов.
 
 Version 2026.12.5 adds the Inner Circle rings to the Home Screen icon. After signing, install over the existing app with the same Apple account and bundle identifier. Verify the icon, launch the app and confirm that previous chats are still readable. Keep a second trusted device connected throughout the update.

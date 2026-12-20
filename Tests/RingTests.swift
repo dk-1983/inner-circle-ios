@@ -2,6 +2,16 @@ import XCTest
 @testable import InnerCircle
 
 final class RingTests: XCTestCase {
+    func testPreviewOnlyForCurrentBinding() {
+        let chat = UUID().uuidString
+        let info = ["binding":"current","chat":chat]
+        XCTAssertEqual(Alerts.previewChat(info,binding:"current"),chat.lowercased())
+        XCTAssertNil(Alerts.previewChat(info,binding:"old"))
+        XCTAssertNil(Alerts.previewChat(info,binding:nil))
+        XCTAssertNil(Alerts.previewChat(["binding":"current","chat":"invalid"],binding:"current"))
+        XCTAssertNil(Alerts.previewChat(["binding":"current","chat":chat,"call":chat],binding:"current"))
+    }
+
     func testIncomingCallBindingAndDeadline() {
         let now = Date()
         let info: [String:Any] = ["binding":"current","chat":UUID().uuidString,"call":UUID().uuidString,"video":true,"expires":Int(now.timeIntervalSince1970)+30]

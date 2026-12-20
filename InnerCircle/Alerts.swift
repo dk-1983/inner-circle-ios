@@ -265,6 +265,23 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         web.callAsyncJavaScript("window.innerOpenChat(account, chat)", arguments: ["account":account,"chat":chat], in: nil, in: .page, completionHandler: nil)
     }
 
+    nonisolated static func previewChat(_ info: [AnyHashable:Any], binding: String?) -> String? {
+        guard let binding, info["binding"] as? String == binding, info["call"] == nil,
+              let chat = info["chat"] as? String, UUID(uuidString:chat) != nil else { return nil }
+        return chat.lowercased()
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        guard matches, let account, let web, let url = web.url, connection?.server.allows(url) == true,
+              let chat = Self.previewChat(notification.request.content.userInfo, binding:binding) else { return [] }
+        let original = binding
+        let result = try? await web.callAsyncJavaScript(
+            "return await window.innerApplePreview?.({account,chat})",
+            arguments:["account":account,"chat":chat], in:nil, in:.page)
+        guard matches, original == binding, self.web === web, self.account == account else { return [] }
+        return result as? Bool == true ? [.sound] : [.banner,.sound]
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         pending = response.notification.request.content.userInfo
         route()
