@@ -18,6 +18,7 @@ struct Messenger: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: MessengerController, context: Context) {}
 
     static func dismantleUIViewController(_ controller: MessengerController, coordinator: ()) {
+        Alerts.shared.closeAudio(controller.web)
         controller.web.stopLoading()
         controller.web.configuration.userContentController.removeAllUserScripts()
         controller.web.closeAllMediaPresentations()
@@ -119,5 +120,11 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         present(dialog, animated: true)
     }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        Alerts.shared.closeAudio(webView)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Alerts.shared.closeAudio(webView)
+        webView.reload()
+    }
 }

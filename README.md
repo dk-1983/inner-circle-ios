@@ -2,6 +2,8 @@
 
 # Inner Circle for iOS
 
+2026.12.7 — с веб-клиентом 2026.12.8 нажмите имя контакта, выберите аудио или видео, затем «Звук». Локально сохраняется только тип выхода. Доступны системный маршрут, разговорный динамик iPhone, громкая связь и подключённая гарнитура Bluetooth HFP. Проверьте на iPhone входящий вызов CallKit, исходящий звонок, отключение гарнитуры и повторный звонок. CallAudioTests проверяет распознавание выходов.
+
 Version 2026.12.5 adds the Inner Circle rings to the Home Screen icon. After signing, install over the existing app with the same Apple account and bundle identifier. Verify the icon, launch the app and confirm that previous chats are still readable. Keep a second trusted device connected throughout the update.
 
 Xcode generates app and notification icons from the opaque 1024 × 1024 AppIcon in InnerCircle/Assets.xcassets. The device build checks the compiled asset catalog and primary icon before packaging.

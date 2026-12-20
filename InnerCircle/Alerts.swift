@@ -50,6 +50,10 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         config.supportedHandleTypes = [.generic]
         return CXProvider(configuration: config)
     }()
+    private let audio = CallAudio()
+    func closeAudio(_ view: WKWebView) {
+        if web === view { audio.stop() }
+    }
     private var connection: Connection?
     private weak var web: WKWebView?
     private var account: String?
@@ -90,12 +94,14 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
     }
 
     func open(_ current: Connection, _ view: WKWebView) {
+        audio.stop()
         connection = current
         web = view
         account = nil
     }
 
     func disconnect() {
+        audio.stop()
         if let current = connection, matches {
             Task { _ = try? await self.submit(current, nil) }
         }
@@ -189,6 +195,16 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         guard let current = connection, let web, message.webView === web, message.frameInfo.isMainFrame,
               let url = message.frameInfo.request.url, current.server.allows(url),
               let body = message.body as? [String:String], let action = body["action"] else { replyHandler(nil,"unavailable"); return }
+        if action == "audioRoute" {
+            guard let route = body["route"], let id = UUID(uuidString: body["call"] ?? ""),
+                  route == "stop" || web.microphoneCaptureState != .none else {
+                replyHandler(nil,"unavailable")
+                return
+            }
+            do { replyHandler(try audio.handle(id, route, callKit: ring?.id == id), nil) }
+            catch { replyHandler(nil,"unavailable") }
+            return
+        }
         if action == "ended" {
             if let id = ring?.id, id.uuidString.lowercased() == body["call"] { end(id,.remoteEnded) }
             replyHandler(true,nil)
