@@ -106,7 +106,7 @@ final class ShareController: UIViewController {
                 callback(Result { try Self.file(url,type) })
             }
         } else if isFile {
-            operation = provider.loadItem(forTypeIdentifier:UTType.fileURL.identifier,options:nil) { item,_ in
+            provider.loadItem(forTypeIdentifier:UTType.fileURL.identifier,options:nil) { item,_ in
                 callback(Result {
                     let url = (item as? URL) ?? (item as? Data).flatMap { URL(dataRepresentation:$0,relativeTo:nil) }
                     let access = url?.startAccessingSecurityScopedResource()
