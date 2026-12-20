@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct InnerCircleApp: App {
+    @UIApplicationDelegateAdaptor(AlertDelegate.self) var alerts
     var body: some Scene {
         WindowGroup { ConnectionView() }
     }
@@ -58,6 +59,7 @@ struct ConnectionView: View {
                 }
                 .confirmationDialog(ru ? "Закрыть окно чатов?" : "Close messenger?", isPresented: $disconnect, titleVisibility: .visible) {
                     Button(ru ? "Закрыть" : "Close", role: .destructive) {
+                        Alerts.shared.disconnect()
                         SessionStore.clear(current.server)
                         connection = nil
                         remember = false

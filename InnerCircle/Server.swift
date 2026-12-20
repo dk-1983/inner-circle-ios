@@ -51,7 +51,7 @@ struct Server: Equatable {
         return request
     }
 
-    private func send(_ request: URLRequest, expected: Int, setup: Bool = false) async throws -> Data {
+    func send(_ request: URLRequest, expected: Int, setup: Bool = false) async throws -> Data {
         let client = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
         defer { client.finishTasksAndInvalidate() }
         let (data, response) = try await client.data(for: request)

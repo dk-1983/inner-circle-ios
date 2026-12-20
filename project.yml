@@ -5,14 +5,18 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2026.12.5"
-    CURRENT_PROJECT_VERSION: 5
+    MARKETING_VERSION: "2026.12.6"
+    CURRENT_PROJECT_VERSION: 6
     GENERATE_INFOPLIST_FILE: YES
 targets:
   InnerCircle:
     type: application
     platform: iOS
     sources: [InnerCircle]
+    info:
+      path: Generated/App.plist
+      properties:
+        UIBackgroundModes: [voip, audio, remote-notification]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: store.v4rs.innercircle

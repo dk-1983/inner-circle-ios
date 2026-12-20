@@ -11,3 +11,4 @@ xcuserdata/
 *.ipa
 *.xcarchive
 .env*
+/Generated/

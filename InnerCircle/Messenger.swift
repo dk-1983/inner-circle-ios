@@ -36,6 +36,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
     lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
         if onRecovery == nil {
+            config.userContentController.addScriptMessageHandler(Alerts.shared, contentWorld: .page, name: "innerAlerts")
             config.userContentController.addScriptMessageHandler(MobileProof(server: server), contentWorld: .page, name: "innerMobile")
         }
         config.allowsInlineMediaPlayback = true
@@ -50,6 +51,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
     override func loadView() { view = web }
 
     func open(_ connection: Connection) {
+        if !connection.recovery { Alerts.shared.open(connection, web) }
         let language = ["ru", "en"].contains(connection.language) ? connection.language : ""
         // Only the validated hex token is inserted, once, before the server client reads sessionStorage.
         let credentials = connection.token.map { "sessionStorage.setItem('inner-circle-session','\($0)');" } ?? ""

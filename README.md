@@ -36,3 +36,11 @@ The server supplies the conversation UI, encryption, key storage, QR scanner, re
 ## Password recovery
 
 Choose **Forgot password?** after checking the server address. The selected server opens its recovery form inside the app. Request a link by verified email, enter a code from a verified phone, or paste a recovery link from the administrator. After saving, sign in again. This requires a server with the recovery interface (2026.12.5 or later). To test, cancel once, then complete a reset on a test account and verify that the password field is empty and the new password works.
+
+## 2026.12.6 · Notifications and incoming calls
+
+Use an Apple Developer team and profiles for store.v4rs.innercircle with Push Notifications. Debug uses APNs sandbox and distributed Release uses production. Enable VoIP and audio background modes. Unsigned simulator builds and personal re-signing without the matching capabilities cannot validate delivery. Use an Inner server with APNs enabled and the matching environment. Choose Remember for 30 days when signing in through the native form. Enable notifications in Settings and grant microphone access before locking the phone.
+
+APNs receives generic alert text via a localization key, opaque identifiers, and call type and expiry. The server holds the APNs provider key. The extension and Apple never receive chat keys. The system call surface uses a generic handle. Media still requires the encrypted offer in a live, trusted web session. Keychain access remains limited to unlocked devices. Cold start while locked, a suspended web process, or an expired session can require unlocking and reopening Inner.
+
+On a provisioned phone test a background message tap, a locked audio answer and decline, a remote hangup, a video call, expired offers, a changed account, and disabling notifications. Confirm only the intended chat opens. Run RingTests for binding and deadline checks.
