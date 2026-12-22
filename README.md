@@ -2,6 +2,8 @@
 
 # Inner Circle for iOS
 
+2026.12.8 adds a separate sign-in choice for locked background use of the remembered device session after first unlock. Off by default. Sign out and sign in again to change it. Chat keys retain their existing policy. Enable push in the app on a provisioned build. APNs alert fetch can acknowledge received ciphertext without opening a thread. iOS controls scheduling. Test with screen locked after process eviction, decline on a second device and verify that force quitting, missing keys and reboot before first unlock do not give false receipts or answers.
+
 ### Message previews
 With the matching frontend, enable notifications and choose Settings → Notification preview. When Inner is open, a current APNs binding can show a temporary, tappable in-app card with the sender, available photo and message type. Full previews can expose codes and filenames to nearby people. Private mode, locked or background delivery and unavailable sessions use generic notifications. APNs receives no preview content. This requires an APNs-enabled signed build. Check all three settings with a second account, including switching accounts and locking the phone during delivery.
 

@@ -27,6 +27,7 @@ struct ConnectionView: View {
     @State private var invitation = ""
     @State private var confirmation = ""
     @State private var remember = false
+    @State private var lockedAccess = false
     @FocusState private var passwordFocused: Bool
     @State private var connection: Connection?
     @State private var disconnect = false
@@ -98,6 +99,12 @@ struct ConnectionView: View {
                                 .textContentType(.newPassword)
                         } else {
                             Toggle(ru ? "Запомнить меня на 30 дней" : "Remember me for 30 days", isOn: $remember)
+                                .onChange(of: remember) { _, value in if !value { lockedAccess = false } }
+                            if remember {
+                                Toggle(ru ? "Фоновый доступ при блокировке" : "Background access while locked", isOn: $lockedAccess)
+                                Text(ru ? "После первой разблокировки Inner сможет использовать сохранённую сессию для звонков и сообщений даже при заблокированном экране. Чтобы отменить доступ, выйдите из аккаунта." : "After the first unlock, Inner can use your saved session for calls and messages even while locked. Sign out to revoke access.")
+                                    .font(.footnote)
+                            }
                         }
                         if let message, message != .saved { notice(message) }
                         Button { connect(web: false) } label: {
@@ -147,6 +154,7 @@ struct ConnectionView: View {
         confirmation = ""
         invitation = ""
         remember = false
+        lockedAccess = false
         message = nil
     }
 
@@ -195,7 +203,7 @@ struct ConnectionView: View {
                 if !web {
                     let data = try await server.signIn(login: username, password: password, remember: remember)
                     token = try Server.token(data)
-                    if remember { try SessionStore.save(data, for: server) }
+                    if remember { try SessionStore.save(data, for: server, lockedAccess: lockedAccess) }
                     else { SessionStore.clear(server) }
                 }
                 password = ""

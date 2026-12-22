@@ -2,6 +2,13 @@ import XCTest
 @testable import InnerCircle
 
 final class RingTests: XCTestCase {
+    func testReceiptRequiresEnvelope() throws {
+        let chat = UUID().uuidString.lowercased()
+        let row = #"[{"chat":"\#(chat)","sequence":"12","envelope":{"ciphertext":"YQ=="}}]"#
+        XCTAssertEqual(try Alerts.deliveries(Data(row.utf8)), [chat:["12"]])
+        XCTAssertThrowsError(try Alerts.deliveries(Data(row.replacingOccurrences(of:"YQ==",with:"").utf8)))
+    }
+
     func testPreviewOnlyForCurrentBinding() {
         let chat = UUID().uuidString
         let info = ["binding":"current","chat":chat]

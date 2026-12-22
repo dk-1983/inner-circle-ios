@@ -9,6 +9,13 @@ final class AlertDelegate: NSObject, UIApplicationDelegate {
         Alerts.shared.start()
         return true
     }
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable:Any],
+                     fetchCompletionHandler completion: @escaping (UIBackgroundFetchResult) -> Void) {
+        Task { @MainActor in
+            completion(await Alerts.shared.receiveInbox(userInfo))
+        }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         Alerts.shared.update(token, voip: false)
     }
@@ -271,6 +278,50 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         return chat.lowercased()
     }
 
+    nonisolated static func deliveries(_ data: Data) throws -> [String:[String]] {
+        struct Item: Decodable {
+            struct Envelope: Decodable { let ciphertext: Data }
+            let chat: UUID
+            let sequence: String
+            let envelope: Envelope
+        }
+        let items = try JSONDecoder().decode([Item].self, from: data)
+        guard items.count <= 16 else { throw URLError(.badServerResponse) }
+        var groups = [String:[String]]()
+        for item in items {
+            guard let seq = Int64(item.sequence), seq > 0, String(seq) == item.sequence,
+                  !item.envelope.ciphertext.isEmpty else { throw URLError(.badServerResponse) }
+            groups[item.chat.uuidString.lowercased(), default: []].append(item.sequence)
+        }
+        return groups
+    }
+
+    func receiveInbox(_ info: [AnyHashable:Any]) async -> UIBackgroundFetchResult {
+        guard let id = binding, Self.previewChat(info, binding: id) != nil,
+              let origin = defaults.string(forKey:"apple.origin"), let server = Server(origin),
+              let token = SessionStore.load(server) else { return .noData }
+        let until = Date().addingTimeInterval(18)
+        func request(_ path: String) throws -> URLRequest {
+            guard binding == id, SessionStore.load(server) == token, Date() < until else { throw URLError(.cancelled) }
+            var req = URLRequest(url: server.url.appending(path: path), timeoutInterval: 5)
+            req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            req.setValue(origin, forHTTPHeaderField: "Origin")
+            return req
+        }
+        do {
+            let data = try await server.send(request("api/v1/push/inbox"), expected: 200)
+            let groups = try Self.deliveries(data)
+            for (chat, sequences) in groups {
+                var req = try request("api/v1/chats/" + chat + "/receipts")
+                req.httpMethod = "POST"
+                req.httpBody = try JSONEncoder().encode(["delivered": sequences])
+                req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+                _ = try await server.send(req, expected: 200)
+            }
+            return groups.isEmpty ? .noData : .newData
+        } catch { return .failed }
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         guard matches, let account, let web, let url = web.url, connection?.server.allows(url) == true,
               let chat = Self.previewChat(notification.request.content.userInfo, binding:binding) else { return [] }
@@ -312,7 +363,7 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             Task { @MainActor in
                 completion()
                 if error != nil {
-                    if accepted { self.ring = nil }
+                    if accepted && self.ring?.id == id { self.ring = nil }
                     return
                 }
                 guard accepted, let candidate, self.ring?.id == id else {
@@ -352,7 +403,7 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
     }
 
     private func control(_ call: Ring, _ action: String) async -> Bool {
-        let until = Date().addingTimeInterval(6)
+        let until = action == "answer" ? min(call.expires, Date().addingTimeInterval(10)) : Date().addingTimeInterval(6)
         while Date() < until, ring?.id == call.id {
             if matches, let web, let url = web.url, connection?.server.allows(url) == true {
                 let args: [String:Any] = ["chat":call.chat,"id":call.id.uuidString.lowercased(),"action":action,"video":call.video,"deadline":until.timeIntervalSince1970*1000]
@@ -379,7 +430,7 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
         } catch { action.fail(); end(call.id,.failed); return }
         answered = true
-        grantUntil = Date().addingTimeInterval(6)
+        grantUntil = min(call.expires, Date().addingTimeInterval(10))
         Task {
             if await control(call,"answer"), ring?.id == call.id { action.fulfill() }
             else { action.fail(); end(call.id,.failed) }

@@ -12,10 +12,10 @@ enum SessionStore {
         SecItemDelete(query(server) as CFDictionary)
     }
 
-    static func save(_ data: Data, for server: Server) throws {
+    static func save(_ data: Data, for server: Server, lockedAccess: Bool = false) throws {
         var item = query(server)
         item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        item[kSecAttrAccessible as String] = lockedAccess ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         clear(server)
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Feedback.storage }
     }
