@@ -18,6 +18,7 @@ struct Messenger: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: MessengerController, context: Context) {}
 
     static func dismantleUIViewController(_ controller: MessengerController, coordinator: ()) {
+        controller.pip.reset()
         Alerts.shared.closeAudio(controller.web)
         controller.web.stopLoading()
         controller.web.configuration.userContentController.removeAllUserScripts()
@@ -34,9 +35,11 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
     }
     var server: Server!
     var ru = false
+    let pip = CallPip()
     lazy var web: WKWebView = {
         let config = WKWebViewConfiguration()
         if onRecovery == nil {
+            config.userContentController.add(pip, name: "innerPip")
             config.applicationNameForUserAgent = "InnerCircleCards/1"
             config.userContentController.addScriptMessageHandler(Alerts.shared, contentWorld: .page, name: "innerAlerts")
             config.userContentController.addScriptMessageHandler(MobileProof(server: server), contentWorld: .page, name: "innerMobile")
@@ -44,6 +47,7 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let view = WKWebView(frame: .zero, configuration: config)
+        pip.bind(view)
         view.uiDelegate = self
         view.navigationDelegate = self
         view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -68,6 +72,10 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         web.configuration.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.load(URLRequest(url: startURL))
     }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { pip.reset() }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { pip.reset() }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.configuration.userContentController.removeAllUserScripts()
