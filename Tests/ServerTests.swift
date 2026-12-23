@@ -2,6 +2,16 @@ import XCTest
 @testable import InnerCircle
 
 final class ServerTests: XCTestCase {
+    func testAppleFeedbackAndLegacyStatus() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.org/api/v1/push/apple"))
+        for (status,code) in [(400,"push.apple_invalid"),(409,"push.apple_conflict"),(503,"push.apple_unavailable")] {
+            for headers in [[:], ["Inner-Feedback":code]] {
+                let response = try XCTUnwrap(HTTPURLResponse(url:url,statusCode:status,httpVersion:nil,headerFields:headers))
+                XCTAssertEqual(AppleRegistrationFailure.parse(response)?.rawValue,code)
+            }
+        }
+    }
+
     func testAddress() throws {
         let server = try XCTUnwrap(Server(" IC.4vrs.store:443/ "))
         XCTAssertEqual(server.url.absoluteString, "https://ic.4vrs.store")

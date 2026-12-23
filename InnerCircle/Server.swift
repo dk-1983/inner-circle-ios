@@ -1,5 +1,22 @@
 import Foundation
 
+enum AppleRegistrationFailure: String, Error {
+    case invalid = "push.apple_invalid"
+    case conflict = "push.apple_conflict"
+    case unavailable = "push.apple_unavailable"
+
+    static func parse(_ response: HTTPURLResponse) -> Self? {
+        if let code = response.value(forHTTPHeaderField: "Inner-Feedback"),
+           let known = Self(rawValue: code) { return known }
+        switch response.statusCode {
+        case 400: return .invalid
+        case 409: return .conflict
+        case 503: return .unavailable
+        default: return nil
+        }
+    }
+}
+
 struct Server: Equatable {
     let url: URL
 
@@ -57,6 +74,8 @@ struct Server: Equatable {
         let (data, response) = try await client.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         if http.statusCode == 404 && request.url?.path == "/api/v1/push/check" { throw URLError(.resourceUnavailable) }
+        if http.statusCode != expected, request.url?.path == "/api/v1/push/apple",
+           let failure = AppleRegistrationFailure.parse(http) { throw failure }
         guard http.statusCode == expected else { throw Feedback.failure(http.statusCode, setup: setup) }
         return data
     }

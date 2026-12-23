@@ -193,7 +193,8 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             defaults.set(account, forKey: "apple.account")
             defaults.set(id, forKey: "apple.binding")
             return AVAudioApplication.shared.recordPermission == .granted ? "pushOn" : "pushAppleNoMic"
-        } catch Feedback.unavailable { return "pushAppleSetup" }
+        } catch let failure as AppleRegistrationFailure { return failure.rawValue }
+        catch Feedback.unavailable { return "pushAppleSetup" }
         catch { return "pushFailed" }
     }
 
@@ -235,7 +236,11 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             return
         }
         guard ["attach","enable","disable"].contains(action) else { replyHandler(nil,"unavailable"); return }
-        Task { replyHandler(await configure(current,action),nil) }
+        let typed = body["feedback"] == "1"
+        Task {
+            let result = await configure(current,action)
+            replyHandler(!typed && result.hasPrefix("push.apple_") ? "pushAppleSetup" : result,nil)
+        }
     }
 
     func insert(_ draft: ShareDraft, progress: (Int) -> Void) async throws {
@@ -296,6 +301,24 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         return groups
     }
 
+    // A full batch can hide older envelopes. Each confirmed batch advances the inbox.
+    static func drainInbox(fetch: () async throws -> Data,
+                           confirm: (String, [String]) async throws -> Void) async throws -> Bool {
+        var received = false
+        var previous = [String:[String]]()
+        while !Task.isCancelled {
+            let groups = try deliveries(try await fetch())
+            guard !groups.isEmpty, groups != previous else { break }
+            for (chat, sequences) in groups {
+                try await confirm(chat, sequences)
+                received = true
+            }
+            if groups.values.reduce(0, { $0 + $1.count }) < 16 { break }
+            previous = groups
+        }
+        return received
+    }
+
     func receiveInbox(_ info: [AnyHashable:Any]) async -> UIBackgroundFetchResult {
         guard let id = binding, Self.previewChat(info, binding: id) != nil,
               let origin = defaults.string(forKey:"apple.origin"), let server = Server(origin),
@@ -303,22 +326,22 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
         let until = Date().addingTimeInterval(18)
         func request(_ path: String) throws -> URLRequest {
             guard binding == id, SessionStore.load(server) == token, Date() < until else { throw URLError(.cancelled) }
-            var req = URLRequest(url: server.url.appending(path: path), timeoutInterval: 5)
+            var req = URLRequest(url: server.url.appending(path: path), timeoutInterval: min(5, max(0.1, until.timeIntervalSinceNow)))
             req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             req.setValue(origin, forHTTPHeaderField: "Origin")
             return req
         }
         do {
-            let data = try await server.send(request("api/v1/push/inbox"), expected: 200)
-            let groups = try Self.deliveries(data)
-            for (chat, sequences) in groups {
+            let received = try await Self.drainInbox {
+                try await server.send(request("api/v1/push/inbox"), expected: 200)
+            } confirm: { chat, sequences in
                 var req = try request("api/v1/chats/" + chat + "/receipts")
                 req.httpMethod = "POST"
                 req.httpBody = try JSONEncoder().encode(["delivered": sequences])
                 req.setValue("application/json",forHTTPHeaderField:"Content-Type")
                 _ = try await server.send(req, expected: 200)
             }
-            return groups.isEmpty ? .noData : .newData
+            return received ? .newData : .noData
         } catch { return .failed }
     }
 

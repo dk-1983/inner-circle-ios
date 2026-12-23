@@ -2,6 +2,30 @@ import XCTest
 @testable import InnerCircle
 
 final class RingTests: XCTestCase {
+    @MainActor func testFullInboxContinuesAndStopsOnRepeatedBatch() async throws {
+        let chat = UUID().uuidString.lowercased()
+        func batch(_ ids: ClosedRange<Int>) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ids.map { id -> [String:Any] in
+                ["chat":chat,"sequence":String(id),"envelope":["ciphertext":"YQ=="]]
+            })
+        }
+        let full = try batch(2...17), last = try batch(1...1)
+        for second in [last, full] {
+            var requests = 0, delivered = [String]()
+            let received = try await Alerts.drainInbox {
+                requests += 1
+                guard requests <= 2 else { throw URLError(.badServerResponse) }
+                return requests == 1 ? full : second
+            } confirm: { id, sequences in
+                XCTAssertEqual(id, chat)
+                delivered += sequences
+            }
+            XCTAssertTrue(received)
+            XCTAssertEqual(requests, 2)
+            XCTAssertEqual(delivered.count, second == full ? 16 : 17)
+        }
+    }
+
     func testReceiptRequiresEnvelope() throws {
         let chat = UUID().uuidString.lowercased()
         let row = #"[{"chat":"\#(chat)","sequence":"12","envelope":{"ciphertext":"YQ=="}}]"#
