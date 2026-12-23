@@ -59,3 +59,7 @@ Provision the app and store.v4rs.innercircle.Share with the same team and App Gr
 Test Photos, Files, Safari and text selection. Check cancellation, missing group access, changing chats during insertion, existing composer content and progress on a large file. The server web client must support innerIOSDraft.
 
 Incoming calls check the existing push/check endpoint for a remote cancellation. After answering, an already authorized microphone can be used once by the active main frame for up to six seconds. Camera permission remains separate. Denying microphone access leaves message notifications enabled. Test a remote cancellation while locked and confirm an old offer cannot start capture after unlock.
+
+## Микрофон CallKit
+
+После ответа с экрана блокировки выключите и включите микрофон через CallKit. Проверьте у собеседника тишину и возврат звука, затем состояние кнопки в приложении. Выбор выхода на экране блокировки остаётся системным. Без поддержки mute/unmute веб-клиентом действие CallKit не подтверждается.

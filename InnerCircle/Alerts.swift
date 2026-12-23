@@ -436,6 +436,30 @@ final class Alerts: NSObject, WKScriptMessageHandlerWithReply, PKPushRegistryDel
             else { action.fail(); end(call.id,.failed) }
         }
     }
+    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        guard let call = ring, answered, call.id == action.callUUID else { action.fail(); return }
+        Task {
+            // CallKit may request mute while WebRTC is still opening the microphone.
+            let deadline = min(action.timeoutDate, Date().addingTimeInterval(3))
+            let args: [String:Any] = ["chat":call.chat, "id":call.id.uuidString.lowercased(),
+                "command":action.isMuted ? "mute" : "unmute", "deadline":deadline.timeIntervalSince1970 * 1000]
+            while Date() < deadline, answered, ring?.id == call.id, matches,
+                  let web, let url = web.url, connection?.server.allows(url) == true {
+                let result = try? await web.callAsyncJavaScript(
+                    "return Date.now() < deadline ? window.innerIOSCall?.(chat,id,command) : null",
+                    arguments: args, in: nil, in: .page)
+                if let state = result as? [String:Any], let enabled = state["enabled"] as? Bool,
+                   enabled == !action.isMuted, ring?.id == call.id, answered {
+                    action.fulfill()
+                    return
+                }
+                guard result as? String == "waiting" else { break }
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            action.fail()
+        }
+    }
+
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         guard let call = ring, call.id == action.callUUID else { action.fulfill(); return }
         Task {
