@@ -73,10 +73,6 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         web.load(URLRequest(url: startURL))
     }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { pip.reset() }
-
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { pip.reset() }
-
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.configuration.userContentController.removeAllUserScripts()
     }
@@ -130,9 +126,11 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        pip.reset()
         Alerts.shared.closeAudio(webView)
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        pip.reset()
         Alerts.shared.closeAudio(webView)
         webView.reload()
     }
