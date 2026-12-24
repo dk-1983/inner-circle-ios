@@ -19,6 +19,9 @@ targets:
     info:
       path: Generated/App.plist
       properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: store.v4rs.innercircle.contact
+            CFBundleURLSchemes: [innercircle]
         UIBackgroundModes: [voip, audio, remote-notification]
     settings:
       base:

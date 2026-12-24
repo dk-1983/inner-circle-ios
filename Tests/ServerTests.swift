@@ -2,6 +2,13 @@ import XCTest
 @testable import InnerCircle
 
 final class ServerTests: XCTestCase {
+    func testContactURL() {
+        let path = "innercircle://chat.example:8443/contact/anna"
+        XCTAssertTrue(ContactLinks.valid(path))
+        for bad in [path + "?contact=bob", path + "#key=x", path + "/extra", "innercircle://user@chat.example/contact/anna"] {
+            XCTAssertFalse(ContactLinks.valid(bad))
+        }
+    }
     func testAppleFeedbackAndLegacyStatus() throws {
         let url = try XCTUnwrap(URL(string: "https://example.org/api/v1/push/apple"))
         for (status,code) in [(400,"push.apple_invalid"),(409,"push.apple_conflict"),(503,"push.apple_unavailable")] {

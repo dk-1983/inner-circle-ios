@@ -1,5 +1,7 @@
 <p align="center"><img src="pictures/inner-circle-ios.png" alt="Inner Circle for iOS by 4vrs — chat and calls on your own server" width="100%"></p>
 
+**Contact links.** Open a public `?contact=login` link and choose Open in Inner. Sign in to the matching server and confirm the login. The `innercircle://host/contact/login` handler never changes your server or accepts keys. If unavailable, continue in the browser or paste the link in Inner search. The scanner beside search also accepts profile QR codes. These actions require the updated server web client.
+
 # Inner Circle for iOS
 
 2026.12.8 adds a separate sign-in choice for locked background use of the remembered device session after first unlock. Off by default. Sign out and sign in again to change it. Chat keys retain their existing policy. Enable push in the app on a provisioned build. APNs alert fetch can acknowledge received ciphertext without opening a thread. iOS controls scheduling. Test with screen locked after process eviction, decline on a second device and verify that force quitting, missing keys and reboot before first unlock do not give false receipts or answers.

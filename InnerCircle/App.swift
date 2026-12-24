@@ -4,7 +4,7 @@ import SwiftUI
 struct InnerCircleApp: App {
     @UIApplicationDelegateAdaptor(AlertDelegate.self) var alerts
     var body: some Scene {
-        WindowGroup { ConnectionView() }
+        WindowGroup { ConnectionView().onOpenURL { ContactLinks.shared.receive($0) } }
     }
 }
 

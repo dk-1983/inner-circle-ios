@@ -1,6 +1,42 @@
 import SwiftUI
 import WebKit
 
+@MainActor
+final class ContactLinks {
+    static let shared = ContactLinks()
+    private weak var view: WKWebView?
+    private var pending: String?
+
+    nonisolated static func valid(_ value: String) -> Bool {
+        value.utf8.count <= 350 && value.range(of: #"^innercircle://[a-z0-9.-]+(:[0-9]{1,5})?/contact/[a-z0-9][a-z0-9_.-]{2,31}\z"#, options: .regularExpression) != nil
+    }
+
+    func receive(_ url: URL) {
+        guard Self.valid(url.absoluteString) else { return }
+        pending = url.absoluteString
+        deliver()
+    }
+
+    func ready(_ web: WKWebView) {
+        view = web
+        deliver()
+    }
+
+    func detach(_ web: WKWebView) {
+        if view === web { view = nil }
+    }
+
+    private func deliver() {
+        guard let link = pending, let web = view, let url = web.url,
+              url.scheme == "https", let host = url.host else { return }
+        pending = nil
+        let authority = host + (url.port.map { ":\($0)" } ?? "")
+        guard link.hasPrefix("innercircle://\(authority)/contact/") else { return }
+        web.callAsyncJavaScript("return window.innerContactLink?.(link)", arguments: ["link": link],
+                                in: nil, in: .page, completionHandler: nil)
+    }
+}
+
 struct Messenger: UIViewControllerRepresentable {
     let connection: Connection
     let ru: Bool
@@ -18,6 +54,7 @@ struct Messenger: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: MessengerController, context: Context) {}
 
     static func dismantleUIViewController(_ controller: MessengerController, coordinator: ()) {
+        ContactLinks.shared.detach(controller.web)
         controller.pip.reset()
         Alerts.shared.closeAudio(controller.web)
         controller.web.stopLoading()
@@ -75,6 +112,9 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.configuration.userContentController.removeAllUserScripts()
+        if onRecovery == nil, let url = webView.url, server.allows(url) {
+            ContactLinks.shared.ready(webView)
+        }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
