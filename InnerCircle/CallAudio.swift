@@ -2,6 +2,15 @@ import AVFoundation
 import UIKit
 
 enum CallPort {
+    // WebKit already owns capture by the time the bridge receives start.
+    static func needsSessionChange(_ route: String, current: AVAudioSession.Port?) -> Bool {
+        switch route {
+        case "speaker", "phone", "bluetooth": return name(current) != route
+        case "system": return true
+        default: return false
+        }
+    }
+
     static func name(_ port: AVAudioSession.Port?) -> String {
         switch port {
         case .builtInReceiver: return "phone"
@@ -38,14 +47,7 @@ final class CallAudio {
             if call == id { stop() }
             return [:]
         }
-        if route == "start", call == nil {
-            if !callKit {
-                let prior = (session.category, session.mode, session.categoryOptions)
-                try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
-                previous = prior
-            }
-            call = id
-        }
+        if route == "start", call == nil { call = id }
         guard call == id else { throw Failure.unavailable }
         let inputs = session.availableInputs ?? []
         let bluetooth = inputs.first { $0.portType == .bluetoothHFP }
@@ -53,10 +55,19 @@ final class CallAudio {
         var available = ["system","speaker"]
         if UIDevice.current.userInterfaceIdiom == .phone && builtin != nil { available.append("phone") }
         if bluetooth != nil { available.append("bluetooth") }
-        if route != "status" && route != "start" {
-            guard available.contains(route) else { throw Failure.unavailable }
+        if route != "status" && route != "start" && !available.contains(route) {
+            throw Failure.unavailable
+        }
+        if CallPort.needsSessionChange(route, current: session.currentRoute.outputs.first?.portType) {
+            // CallKit prepares its own session before answering. For WebKit only
+            // configure a fallback if a manual route needs playAndRecord.
+            if !callKit && session.category != .playAndRecord {
+                let prior = (session.category, session.mode, session.categoryOptions)
+                try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+                if previous == nil { previous = prior }
+            }
             changed = true
-            try session.overrideOutputAudioPort(.none)
+            if route != "speaker" { try session.overrideOutputAudioPort(.none) }
             switch route {
             case "bluetooth": try session.setPreferredInput(bluetooth)
             case "phone": try session.setPreferredInput(builtin)

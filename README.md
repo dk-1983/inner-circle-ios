@@ -62,6 +62,10 @@ Test Photos, Files, Safari and text selection. Check cancellation, missing group
 
 Incoming calls check the existing push/check endpoint for a remote cancellation. After answering, an already authorized microphone can be used once by the active main frame for up to six seconds. Camera permission remains separate. Denying microphone access leaves message notifications enabled. Test a remote cancellation while locked and confirm an old offer cannot start capture after unlock.
 
+## Проверка непрерывности звука
+
+После захвата микрофона WebKit запросы start и status только читают состояние. Повторный выбор активного выхода не переключает маршрут. CallKit по-прежнему готовит звук до ответа. На iPhone проверьте по минуте разговора в обе стороны с ответом на заблокированном экране и с исходящим вызовом. Начните без Bluetooth, переключите динамик, затем подключите гарнитуру. Проверьте звук обоих абонентов, в том числе при переходе в чат и обратно.
+
 ## Микрофон CallKit
 
 После ответа с экрана блокировки выключите и включите микрофон через CallKit. Проверьте у собеседника тишину и возврат звука, затем состояние кнопки в приложении. Выбор выхода на экране блокировки остаётся системным. Без поддержки mute/unmute веб-клиентом действие CallKit не подтверждается.
