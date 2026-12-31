@@ -21,6 +21,9 @@ struct ConnectionView: View {
     @AppStorage("language") private var language = "auto"
     @State private var login = ""
     @State private var password = ""
+    @State private var otp = ""
+    @State private var secondStep = false
+    @FocusState private var otpFocused: Bool
     @State private var busy = false
     @State private var message: Feedback?
     @State private var setup = false
@@ -106,12 +109,18 @@ struct ConnectionView: View {
                                     .font(.footnote)
                             }
                         }
+                        if secondStep {
+                            SecureField(ru ? "Код из приложения или резервный код" : "Authenticator or recovery code", text: $otp)
+                                .textContentType(.oneTimeCode)
+                                .focused($otpFocused)
+                            Button(ru ? "Отмена" : "Cancel") { resetFields(); passwordFocused = true }
+                        }
                         if let message, message != .saved { notice(message) }
                         Button { connect(web: false) } label: {
                             Text(setup ? (ru ? "Сохранить пароль" : "Set password") : (ru ? "Войти" : "Sign in"))
                                 .frame(maxWidth: .infinity)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
-                            .disabled(login.isEmpty || password.isEmpty || (setup && (invitation.isEmpty || confirmation.isEmpty)))
+                            .disabled(login.isEmpty || password.isEmpty || (secondStep && otp.isEmpty) || (setup && (invitation.isEmpty || confirmation.isEmpty)))
                         Button(setup ? (ru ? "Вернуться ко входу" : "Back to sign in") :
                                 (ru ? "Первый вход по приглашению" : "First sign-in with invitation")) {
                             setup.toggle()
@@ -132,7 +141,7 @@ struct ConnectionView: View {
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .textFieldStyle(.roundedBorder).controlSize(.large)
                         .onChange(of: address) { _, _ in resetFields() }
-                        .onChange(of: login) { _, _ in message = nil }
+                        .onChange(of: login) { _, _ in message = nil; secondStep = false; otp = "" }
                 }
             }
         }.tint(.indigo)
@@ -150,6 +159,8 @@ struct ConnectionView: View {
     }
 
     private func resetFields() {
+        secondStep = false
+        otp = ""
         password = ""
         confirmation = ""
         invitation = ""
@@ -201,16 +212,20 @@ struct ConnectionView: View {
                 }
                 var token: String?
                 if !web {
-                    let data = try await server.signIn(login: username, password: password, remember: remember)
+                    let data = try await server.signIn(login: username, password: password, remember: remember, otp: otp.trimmingCharacters(in: .whitespacesAndNewlines))
                     token = try Server.token(data)
                     if remember { try SessionStore.save(data, for: server, lockedAccess: lockedAccess) }
                     else { SessionStore.clear(server) }
                 }
-                password = ""
+                resetFields()
                 connection = Connection(server: server, token: token, language: language)
             } catch let failure as Feedback {
+                otp = ""
+                secondStep = failure == .otpRequired || failure == .otpInvalid
+                otpFocused = secondStep
                 message = failure
             } catch {
+                otp = ""
                 message = .unavailable
             }
         }

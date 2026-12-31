@@ -31,6 +31,16 @@ final class ServerTests: XCTestCase {
         }
     }
 
+    func testSecondStep() throws {
+        let server = try XCTUnwrap(Server("example.org"))
+        let request = try server.request(login: "test", password: "example", otp: "012345")
+        let fields = try JSONDecoder().decode([String:String].self, from: XCTUnwrap(request.httpBody))
+        XCTAssertEqual(fields["otp"], "012345")
+        XCTAssertEqual(Feedback.failure(403, setup: false, code: "auth.otp_required"), .otpRequired)
+        XCTAssertEqual(Feedback.failure(403, setup: false, code: "auth.otp_invalid"), .otpInvalid)
+        XCTAssertEqual(Feedback.failure(403, setup: false), .invalidServer)
+    }
+
     func testSignIn() throws {
         let server = try XCTUnwrap(Server("example.org:8443"))
         let request = try server.request(login: "test", password: "example")

@@ -55,7 +55,7 @@ struct Server: Equatable {
         return code
     }
 
-    func request(login: String, password: String, remember: Bool = false, invitation: String? = nil) throws -> URLRequest {
+    func request(login: String, password: String, remember: Bool = false, invitation: String? = nil, otp: String = "") throws -> URLRequest {
         let path = invitation == nil ? "api/v1/users/sign-in" : "api/v1/users/setup"
         var request = URLRequest(url: url.appending(path: path), timeoutInterval: 20)
         request.httpMethod = "POST"
@@ -63,7 +63,10 @@ struct Server: Equatable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         var fields: [String: Any] = ["login": login, "password": password]
         if let invitation { fields["code"] = try enrollmentCode(invitation) }
-        else if remember { fields["remember"] = true }
+        else {
+            if remember { fields["remember"] = true }
+            if !otp.isEmpty { fields["otp"] = otp }
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: fields)
         return request
     }
@@ -76,7 +79,7 @@ struct Server: Equatable {
         if http.statusCode == 404 && request.url?.path == "/api/v1/push/check" { throw URLError(.resourceUnavailable) }
         if http.statusCode != expected, request.url?.path == "/api/v1/push/apple",
            let failure = AppleRegistrationFailure.parse(http) { throw failure }
-        guard http.statusCode == expected else { throw Feedback.failure(http.statusCode, setup: setup) }
+        guard http.statusCode == expected else { throw Feedback.failure(http.statusCode, setup: setup, code: request.url?.path == "/api/v1/users/sign-in" ? http.value(forHTTPHeaderField: "Inner-Feedback") : nil) }
         return data
     }
 
@@ -84,8 +87,8 @@ struct Server: Equatable {
         _ = try await send(request(login: login, password: password, invitation: invitation), expected: 204, setup: true)
     }
 
-    func signIn(login: String, password: String, remember: Bool) async throws -> Data {
-        try await send(request(login: login, password: password, remember: remember), expected: 201)
+    func signIn(login: String, password: String, remember: Bool, otp: String = "") async throws -> Data {
+        try await send(request(login: login, password: password, remember: remember, otp: otp), expected: 201)
     }
 
     func validate(_ token: String) async throws {
